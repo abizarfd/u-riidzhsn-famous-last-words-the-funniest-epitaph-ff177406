@@ -92,14 +92,48 @@ def list_variants():
               f"{len(line.encode('utf-8'))} bytes){mark}: {line}")
 
 
+def audit_variants():
+    """Re-check every variant against the 1-150 char gate and show a table.
+
+    Each variant is run through the same gate as the chosen entry, so a
+    regression in any line shows up here before submission. The table
+    also shows headroom to the 150-char ceiling and the byte size used
+    by the final-heat tie-break, with a star marking the chosen line.
+    Returns 0 when every variant passes, 1 otherwise.
+    """
+    print("variant audit -- gate: single line, 1-150 chars")
+    print(f"{'idx':>3}  {'title':<20}  {'chars':>5}  {'bytes':>5}  "
+          f"{'headroom':>8}  verdict")
+    failures = 0
+    for idx, (name, text) in enumerate(VARIANTS):
+        size = len(text)
+        encoded = len(text.encode("utf-8"))
+        slack = MAX_CHARS - size
+        try:
+            validate(text)
+            verdict = "PASS"
+        except ValueError as problem:
+            verdict = f"FAIL ({problem})"
+            failures += 1
+        star = " *" if idx == CHOSEN else ""
+        print(f"{idx:>3}  {name:<20}  {size:>5}  {encoded:>5}  "
+              f"{slack:>8}  {verdict}{star}")
+    print(f"{len(VARIANTS)} variants checked, {failures} failed")
+    return 1 if failures else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true",
                         help="list the A/B-judged variants and exit")
+    parser.add_argument("--audit", action="store_true",
+                        help="re-check every variant against the gate and exit")
     args = parser.parse_args()
     if args.list:
         list_variants()
         return 0
+    if args.audit:
+        return audit_variants()
     title, line = pick_variant()
     n = validate(line)
     out_path = os.environ.get("OUTPUT_PATH", "/output/entry.txt")
